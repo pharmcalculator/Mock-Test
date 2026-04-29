@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>PharmD Calculation Quiz</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f7fb;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      max-width: 900px;
+      margin: 40px auto;
+      background: #ffffff;
+      padding: 24px 32px 32px;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 26px;
+      text-align: center;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    label {
+      font-weight: 600;
+    }
+    select, input[type="number"], input[type="text"] {
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+    button {
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled {
+      background: #9ca3af;
+      cursor: default;
+    }
+    .question-box {
+      margin-top: 10px;
+      padding: 16px;
+      border-radius: 8px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+    }
+    .question-text {
+      font-size: 16px;
+      margin-bottom: 12px;
+    }
+    .feedback {
+      margin-top: 10px;
+      font-weight: 600;
+    }
+    .feedback.correct {
+      color: #15803d;
+    }
+    .feedback.incorrect {
+      color: #b91c1c;
+    }
+    .explanation {
+      margin-top: 8px;
+      font-size: 14px;
+      color: #374151;
+      background: #eef2ff;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #c7d2fe;
+    }
+    .score {
+      margin-top: 10px;
+      font-size: 14px;
+      color: #111827;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>PharmD Calculation Quiz</h1>
+
+  <div class="controls">
+    <label for="categorySelect">Category:</label>
+    <select id="categorySelect">
+      <option value="dosage">Dosage Calculations</option>
+      <option value="pk">PK Calculations</option>
+      <option value="density">Density &amp; Specific Gravity</option>
+      <option value="electrolytes">Electrolytes</option>
+    </select>
+
+    <button id="nextBtn">Next Question</button>
+
+    <label for="answerInput">Your answer:</label>
+    <input id="answerInput" type="text" placeholder="Enter value (no unit)">
+    <button id="checkBtn" disabled>Check Answer</button>
+  </div>
+
+  <div class="question-box">
+    <div id="questionText" class="question-text">
+      Select a category and click “Next Question”.
+    </div>
+    <div id="feedback" class="feedback"></div>
+    <div id="explanation" class="explanation" style="display:none;"></div>
+    <div id="score" class="score"></div>
+  </div>
+</div>
+
+<script>
+/* =========================
+   QUESTION BANKS
+   ========================= */
+
+// ---------- DOSAGE CALCULATIONS ----------
+const dosageQuestions = [
+  {text:"A patient is on a <strong>norepinephrine drip at 0.1 mcg/kg/min</strong>. Weight = <strong>75 kg</strong>. The bag contains <strong>4 mg in 250 mL</strong>. What rate in mL/hr should the pump be set?",answer:28.1,unit:"mL/hr",tolerance:0.5,explanation:"Dose = 0.1 × 75 = 7.5 mcg/min. Conc = 4,000 mcg/250 mL = 16 mcg/mL. Rate = 7.5/16 = 0.469 mL/min = <code>28.1 mL/hr</code>."},
+  {text:"A chemotherapy order: <strong>cisplatin 75 mg/m²</strong>. BSA = <strong>1.8 m²</strong>. Available: <strong>1 mg/mL vials</strong>. How many mL are needed?",answer:135,unit:"mL",tolerance:0,explanation:"Dose = 75 × 1.8 = 135 mg. Volume = 135 mg ÷ 1 mg/mL = <code>135 mL</code>."},
+  {text:"An epinephrine drip: <strong>0.05 mcg/kg/min</strong> for a <strong>60 kg</strong> patient. Bag: <strong>1 mg epinephrine in 250 mL NS</strong>. At what mL/hr should the pump run?",answer:45,unit:"mL/hr",tolerance:0.5,explanation:"Dose = 0.05 × 60 = 3 mcg/min. Conc = 1,000 mcg/250 mL = 4 mcg/mL. Rate = 3/4 = 0.75 mL/min = <code>45 mL/hr</code>."},
+  {text:"Pediatric dosing: <strong>digoxin 8 mcg/kg/day in 2 divided doses</strong>. Child weighs <strong>12 kg</strong>. Elixir is <strong>50 mcg/mL</strong>. How many mL per dose?",answer:0.96,unit:"mL",tolerance:0.02,explanation:"Daily = 8 × 12 = 96 mcg. Per dose = 96 ÷ 2 = 48 mcg. Volume = 48 ÷ 50 = <code>0.96 mL</code>."},
+  {text:"A patient needs <strong>alteplase 0.9 mg/kg IV (max 90 mg)</strong> for a stroke. Weight = <strong>95 kg</strong>. What total dose in mg is given?",answer:85.5,unit:"mg",tolerance:0,explanation:"0.9 × 95 = 85.5 mg (max 90 mg not exceeded)."},
+  {text:"A <strong>propofol infusion</strong> is ordered at <strong>25 mcg/kg/min</strong> for a 70 kg sedated patient. Propofol is available as <strong>10 mg/mL</strong>. What rate in mL/hr should the pump be set?",answer:10.5,unit:"mL/hr",tolerance:0.1,explanation:"Dose = 25 × 70 = 1750 mcg/min = 1.75 mg/min. Conc = 10 mg/mL. Rate = 1.75/10 = 0.175 mL/min × 60 = <code>10.5 mL/hr</code>."},
+  {text:"A patient has a <strong>BSA of 1.65 m²</strong> and needs <strong>doxorubicin 60 mg/m²</strong>. The vial is <strong>2 mg/mL</strong>. How many mL are required?",answer:49.5,unit:"mL",tolerance:0.5,explanation:"Dose = 60 × 1.65 = 99 mg. Volume = 99 ÷ 2 = <code>49.5 mL</code>."},
+  {text:"A 68-kg patient is started on a continuous infusion of a medication at <strong>0.3 mcg/kg/min</strong>. The IV bag contains <strong>400 mg in 250 mL</strong>. What infusion rate should be set on the pump in <strong>mL/hr</strong>?", answer:0.77, unit:"mL/hr", tolerance:0.05, explanation:"Dose = 0.3 × 68 = 20.4 mcg/min = 0.0204 mg/min. Convert to mg/hr: 0.0204 × 60 = 1.224 mg/hr. Concentration = 400 mg/250 mL = 1.6 mg/mL. Rate = 1.224 ÷ 1.6 = <code>0.77 mL/hr</code>."},
+  {text:"A child weighing <strong>22 kg</strong> is prescribed <strong>vancomycin 15 mg/kg/dose every 8 hours</strong>. The pharmacy supplies <strong>500 mg vials</strong> that are reconstituted to <strong>10 mL</strong>. How many <strong>mL per dose</strong> should be administered?", answer:6.6, unit:"mL", tolerance:0.1, explanation:"Dose = 15 × 22 = 330 mg. Concentration = 500 mg/10 mL = 50 mg/mL. Volume = 330 ÷ 50 = <code>6.6 mL</code>."},
+  {text:"A patient weighing <strong>85 kg</strong> is ordered <strong>heparin at 18 units/kg/hr</strong>. The IV solution contains <strong>25,000 units in 500 mL</strong>. What is the infusion rate in <strong>mL/hr</strong>?", answer:30.6, unit:"mL/hr", tolerance:0.5, explanation:"Dose = 18 × 85 = 1530 units/hr. Concentration = 25,000/500 = 50 units/mL. Rate = 1530 ÷ 50 = <code>30.6 mL/hr</code>."},
+  {text:"A patient is receiving a medication at <strong>5 mcg/kg/min</strong> and weighs <strong>72 kg</strong>. The infusion solution contains <strong>200 mg in 100 mL</strong>. What is the required infusion rate in <strong>mL/hr</strong>?", answer:10.8, unit:"mL/hr", tolerance:0.2, explanation:"Dose = 5 × 72 = 360 mcg/min = 0.36 mg/min. Convert to mg/hr: 0.36 × 60 = 21.6 mg/hr. Concentration = 200/100 = 2 mg/mL. Rate = 21.6 ÷ 2 = <code>10.8 mL/hr</code>."},
+  {text:"A pediatric patient weighing <strong>18 kg</strong> is prescribed <strong>cefepime 50 mg/kg/day divided every 12 hours</strong>. The medication is supplied as <strong>1 g reconstituted to 20 mL</strong>. How many <strong>mL per dose</strong> should be administered?", answer:9, unit:"mL", tolerance:0.2, explanation:"Daily dose = 50 × 18 = 900 mg/day. ÷ 2 = 450 mg per dose. Concentration = 1000 mg/20 mL = 50 mg/mL. Volume = 450 ÷ 50 = <code>9 mL</code>."},
+  {text:"A nurse prepares a <strong>ketamine infusion at 0.2 mg/kg/hr</strong> for a 55 kg patient. The bag has <strong>500 mg ketamine in 500 mL NS</strong>. At what rate in mL/hr should the pump be set?",answer:11,unit:"mL/hr",tolerance:0,explanation:"Dose = 0.2 × 55 = 11 mg/hr. Conc = 500 mg/500 mL = 1 mg/mL. Rate = 11 mg/hr ÷ 1 mg/mL = <code>11 mL/hr</code>."},
+  {text:"A child is prescribed <strong>amoxicillin 40 mg/kg/day in 3 divided doses</strong>. Weight = <strong>15 kg</strong>. Suspension available: <strong>250 mg/5 mL</strong>. How many mL per dose?",answer:4,unit:"mL",tolerance:0,explanation:"Daily dose = 40 × 15 = 600 mg. Per dose = 600 ÷ 3 = 200 mg. Volume = (200/250) × 5 = <code>4 mL</code>."},
+  {text:"A 75-kg patient is receiving a continuous infusion at <strong>2 mcg/kg/min</strong>. The IV bag contains <strong>250 mg in 125 mL</strong>. What infusion rate should be set in <strong>mL/hr</strong>?", answer:4.5, unit:"mL/hr", tolerance:0.2, explanation:"Dose = 2 × 75 = 150 mcg/min = 0.15 mg/min. Convert to mg/hr: 0.15 × 60 = 9 mg/hr. Concentration = 250/125 = 2 mg/mL. Rate = 9 ÷ 2 = <code>4.5 mL/hr</code>."},
+  {text:"A 60-kg patient is prescribed <strong>diltiazem infusion at 0.25 mg/kg/hr</strong>. The IV solution contains <strong>125 mg in 100 mL</strong>. What is the infusion rate in <strong>mL/hr</strong>?", answer:12, unit:"mL/hr", tolerance:0.2, explanation:"Dose = 0.25 × 60 = 15 mg/hr. Concentration = 125/100 = 1.25 mg/mL. Rate = 15 ÷ 1.25 = <code>12 mL/hr</code>."},
+  {text:"A child weighing <strong>28 kg</strong> is prescribed <strong>phenytoin 6 mg/kg/day divided every 8 hours</strong>. The suspension available is <strong>125 mg per 5 mL</strong>. How many <strong>mL per dose</strong> should be given?", answer:2.24, unit:"mL", tolerance:0.1, explanation:"Daily dose = 6 × 28 = 168 mg/day. ÷ 3 = 56 mg per dose. Concentration = 125 mg/5 mL = 25 mg/mL. Volume = 56 ÷ 25 = <code>2.24 mL</code>."},
+  {text:"A patient weighing <strong>92 kg</strong> is receiving <strong>heparin at 15 units/kg/hr</strong>. The IV bag contains <strong>20,000 units in 400 mL</strong>. What is the infusion rate in <strong>mL/hr</strong>?", answer:27.6, unit:"mL/hr", tolerance:0.5, explanation:"Dose = 15 × 92 = 1380 units/hr. Concentration = 20,000/400 = 50 units/mL. Rate = 1380 ÷ 50 = <code>27.6 mL/hr</code>."},
+  {text:"A patient is ordered <strong>nitroprusside at 0.5 mcg/kg/min</strong> and weighs <strong>80 kg</strong>. The IV solution contains <strong>50 mg in 250 mL</strong>. What infusion rate should be set in <strong>mL/hr</strong>?", answer:12, unit:"mL/hr", tolerance:0.5, explanation:"Dose = 0.5 × 80 = 40 mcg/min = 0.04 mg/min. Convert to mg/hr: 0.04 × 60 = 2.4 mg/hr. Concentration = 50/250 = 0.2 mg/mL. Rate = 2.4 ÷ 0.2 = <code>12 mL/hr</code>."},
+  {text:"A pediatric patient weighing <strong>14 kg</strong> is prescribed <strong>ampicillin 100 mg/kg/day divided every 6 hours</strong>. The drug is supplied as <strong>500 mg reconstituted to 10 mL</strong>. How many <strong>mL per dose</strong> should be administered?", answer:7, unit:"mL", tolerance:0.2, explanation:"Daily dose = 100 × 14 = 1400 mg/day. ÷ 4 = 350 mg per dose. Concentration = 500 mg/10 mL = 50 mg/mL. Volume = 350 ÷ 50 = <code>7 mL</code>."},
+  {text:"A patient needs <strong>insulin 0.1 unit/kg subcut</strong>. Weight = <strong>80 kg</strong>. Insulin is <strong>100 units/mL (U-100)</strong>. How many mL should be drawn?",answer:0.08,unit:"mL",tolerance:0.005,explanation:"Dose = 0.1 × 80 = 8 units. Volume = 8 ÷ 100 = <code>0.08 mL</code>."}
+];
+
+// ---------- PK CALCULATIONS ----------
+const pkQuestions = [
+  {text:"A 70 kg patient receives a <strong>1,000 mg antibiotic infused over 1 hour</strong>. Vd = 0.3 L/kg, ke = 0.2 hr?¹. Calculate the <strong>peak concentration (Cmax)</strong> at the end of the infusion.",answer:43.2,unit:"mg/L",tolerance:1.0,explanation:"Vd = 0.3 × 70 = 21 L. Cmax ˜ <code>43.2 mg/L</code>."},
+  {text:"A pharmacist needs the Vd for Gentamicin. Dose: <strong>350 mg infused over 30 min</strong>. Peak (Cmax) = 12 mg/L, k = 0.25 hr?¹. What is the Vd in liters?",answer:27.4,unit:"L",tolerance:0.5,explanation:"Using infusion Cmax equation, Vd ˜ <code>27.4 L</code>."},
+  {text:"A drug with a half-life of <strong>4 hours</strong> is given by continuous IV infusion. The infusion is stopped exactly <strong>12 hours after it started</strong>. What percentage of the eventual steady-state concentration (Css) was reached?",answer:87.5,unit:"%",tolerance:0.1,explanation:"12 hrs = 3 half-lives. Fraction of Css = 1 - (1/2)³ = 87.5%."},
+  {text:"A patient's steady-state trough for a once-daily drug is <strong>4 mg/L</strong> (k = 0.04 hr?¹). The patient misses a dose; the next level is drawn <strong>48 hours after the last dose</strong>. What is the predicted concentration at 48 hours?",answer:1.53,unit:"mg/L",tolerance:0.1,explanation:"C48 = 4 × e^(-0.04×24) ˜ <code>1.53 mg/L</code>."},
+  {text:"A patient on Theophylline (S = 0.8) has a clearance of <strong>2.5 L/hr</strong>. To achieve a Css of <strong>15 mg/L</strong>, calculate the required <strong>hourly IV infusion rate of aminophylline</strong>.",answer:46.9,unit:"mg/hr",tolerance:1,explanation:"R0 = Css × CL / S = 15 × 2.5 / 0.8 ˜ <code>46.9 mg/hr</code>."},
+  {text:"A patient has CrCl = <strong>30 mL/min</strong>. A drug is normally renally cleared with t½ = <strong>6 hours</strong> in healthy adults (CrCl = 120 mL/min). Estimate the <strong>new half-life</strong>.",answer:24,unit:"hours",tolerance:1,explanation:"Half-life scales inversely with clearance: 6 × (120/30) = <code>24 hours</code>."},
+  {text:"A 100 kg patient receives antibiotic (Vd = 0.2 L/kg, k = 0.231 hr?¹) at <strong>500 mg q6h infused over 1 hour</strong>. Calculate the <strong>steady-state peak Cmax,ss</strong>.",answer:29.7,unit:"mg/L",tolerance:0.5,explanation:"Using intermittent infusion equation, Cmax,ss ˜ <code>29.7 mg/L</code>."},
+  {text:"A drug follows first-order kinetics with t½ = <strong>8 hours</strong>. Starting from <strong>100 mg/L</strong>, what is the minimum time (hours) for the concentration to drop <strong>below 1 mg/L</strong>?",answer:53.2,unit:"hours",tolerance:0.5,explanation:"t = ln(100/1)/(0.693/8) ˜ <code>53.2 hours</code>."},
+  {text:"A medication has a clearance of 6 L/hr and a desired steady-state concentration of 10 mg/L. What infusion rate is needed?",answer:60,unit:"mg/hr",tolerance:0,explanation:"Rate = Css × CL = 10 × 6 = <code>60 mg/hr</code>."},
+  {text:"A drug is given every 12 hours and has a half-life of 12 hours. What is the accumulation factor (R) assuming first-order elimination?",answer:2.0,unit:"",tolerance:0.05,explanation:"R = 1/(1 - e^(-kt)) with k=0.693/12 ? R ˜ <code>2.0</code>."},
+  {text:"A patient receives 1000 mg IV of a drug with a Vd of 25 L. What is the concentration after distribution if there is no elimination?",answer:40.0,unit:"mg/L",tolerance:0,explanation:"C0 = Dose/Vd = 1000/25 = <code>40 mg/L</code>."},
+  {text:"A vancomycin infusion peaks at 40 mg/L at 11:00 AM and a trough is 10 mg/L at 7:45 AM the next day. Calculate the elimination rate constant K??.",answer:0.0668,unit:"hr?¹",tolerance:0.001,explanation:"?t = 20.75 hr. K = ln(40/10)/20.75 ˜ <code>0.0668 hr?¹</code>."},
+  {text:"A drug is infused over 1 hour every 12 hours. Steady-state peak is 30 mg/L and trough is 12 mg/L. What is the half-life?",answer:8.3,unit:"hours",tolerance:0.5,explanation:"K = ln(30/12)/(12-1) ˜ 0.0833 hr?¹. t½ = 0.693/0.0833 ˜ <code>8.3 hr</code>."},
+  {text:"A 100 mg dose is given as an IV bolus. Vd = 10 L and K?? = 0.2 hr?¹. What is the plasma concentration at 5 hours?",answer:3.68,unit:"mg/L",tolerance:0.1,explanation:"C0=10 mg/L. C(5)=10×e^(-1)=<code>3.68 mg/L</code>."},
+  {text:"A constant IV infusion rate is 20 mg/hr and the resulting steady-state concentration is 4 mg/L. What is the clearance (CL)?",answer:5.0,unit:"L/hr",tolerance:0,explanation:"CL = 20/4 = <code>5 L/hr</code>."},
+  {text:"An oral dose of 400 mg is given with bioavailability F = 0.75. The target AUC is 100 mg·hr/L. What is the clearance?",answer:3.0,unit:"L/hr",tolerance:0,explanation:"CL = (F×Dose)/AUC = (0.75×400)/100 = <code>3 L/hr</code>."},
+  {text:"A drug is given every 12 hours (t = 12 hr) and has an accumulation factor R = 1.5. What is the half-life?",answer:7.6,unit:"hours",tolerance:0.3,explanation:"Solve R = 1/(1-e^(-kt)) ? k˜0.0916 hr?¹, t½˜<code>7.6 hr</code>."},
+  {text:"A 70-kg patient is receiving an IV infusion of Drug X at a rate of <strong>500 mg/hr</strong>. At steady state, the plasma concentration is <strong>25 mg/L</strong>. What is the total body clearance (CL)?", answer:20, unit:"L/hr", tolerance:0.5, explanation:"CL = 500/25 = <code>20 L/hr</code>."},
+  {text:"A 65-kg patient is given a <strong>single IV bolus dose of 1000 mg</strong> of Drug Y. The initial plasma concentration (C0) is <strong>50 mg/L</strong>. What is the apparent volume of distribution (Vd)?", answer:20, unit:"L", tolerance:0.5, explanation:"Vd = 1000/50 = <code>20 L</code>."},
+  {text:"A drug has a half-life of <strong>8 hours</strong>. If a continuous infusion is started, approximately how long will it take to reach <strong>~94% of steady state</strong>?", answer:32, unit:"hours", tolerance:1, explanation:"~4 half-lives ? 4×8 = <code>32 hr</code>."},
+  {text:"A medication follows first-order elimination with a half-life of <strong>6 hours</strong>. If the initial concentration is <strong>80 mg/L</strong>, what will the concentration be after <strong>18 hours</strong>?",answer:10, unit:"mg/L", tolerance:0.5, explanation:"18 hr = 3 half-lives ? 80?40?20?<code>10 mg/L</code>."},
+  {text:"A patient requires a target steady-state concentration of <strong>15 mg/L</strong>. The drug’s clearance is <strong>3 L/hr</strong>. What infusion rate should be started?", answer:45, unit:"mg/hr", tolerance:0.5, explanation:"Rate = 3×15 = <code>45 mg/hr</code>."},
+  {text:"A drug has a volume of distribution of <strong>40 L</strong> and a clearance of <strong>5 L/hr</strong>. What is the elimination half-life of the drug?", answer:5.5, unit:"hours", tolerance:0.2, explanation:"t½ = (0.693×40)/5 ˜ <code>5.5 hr</code>."},
+  {text:"A drug has K?? = 0.0693 hr?¹. How long does it take to reach 90% of steady-state concentration during a constant IV infusion?",answer:33.2,unit:"hours",tolerance:0.5,explanation:"t = -ln(0.1)/0.0693 ˜ <code>33.2 hr</code>."},
+  {text:"A patient is on a <strong>continuous IV infusion of 10 mg/h</strong>. Kel = 0.1 hr?¹, Vd = 40 L. Calculate the <strong>steady-state concentration (Css)</strong>.",answer:2.5,unit:"mcg/mL",tolerance:0,explanation:"Css = 10/(0.1×40) = 2.5 mg/L = <code>2.5 mcg/mL</code>."},
+  {text:"A drug is <strong>98% protein-bound</strong>. A second drug reduces binding to <strong>96%</strong>. By what <strong>factor</strong> does the unbound concentration increase?",answer:2,unit:"fold",tolerance:0,explanation:"Unbound: 2%?4%. Factor = 4/2 = <code>2-fold</code>."},
+  {text:"A <strong>100-kg patient</strong> needs a loading dose to reach <strong>20 mcg/mL</strong>. Vd = <strong>0.3 L/kg</strong>. Calculate the IV dose in <strong>grams</strong>.",answer:0.6,unit:"g",tolerance:0,explanation:"Vd=30 L. Dose=20 mcg/mL×30,000 mL=600,000 mcg=600 mg=<code>0.6 g</code>."},
+  {text:"If <strong>Vd = 20 L and Kel = 0.2 hr?¹</strong>, what is the <strong>clearance (Cl)</strong> and the <strong>amount eliminated per hour</strong> at Cp = 5 mcg/mL?",answer:20,unit:"mg/hr",tolerance:0,explanation:"CL=Vd×Kel=4 L/hr. At 5 mg/L: 5×4= <code>20 mg/hr</code>."}
+];
+
+// ---------- DENSITY & SPECIFIC GRAVITY ----------
+const densityQuestions = [
+  {text:"A student tests a solution using a pycnometer. The pycnometer holds <strong>10 mL</strong> (tare weight 8 g). Filled with the solution, total weight = <strong>21.3 g</strong>. Calculate the density of the solution.",answer:1.33,unit:"g/mL",tolerance:0.01,explanation:"Mass = 21.3 - 8 = 13.3 g. Density = 13.3 ÷ 10 = <code>1.33 g/mL</code>."},
+  {text:"What is the cost of purchasing <strong>500 mL of peppermint oil</strong> if the price is <strong>$80 per pound</strong> and Sp gr = <strong>0.90</strong>? (1 lb = 454 g)",answer:79.3,unit:"$",tolerance:1,explanation:"Mass = 0.90×500 = 450 g. Pounds = 450/454 ˜ 0.991. Cost ˜ <code>$79.3</code>."},
+  {text:"A plummet weighs <strong>15.0 g in air</strong> and <strong>9.5 g in water</strong>. The same plummet weighs <strong>10.8 g in ethanol</strong>. What is the specific gravity of this ethanol?",answer:0.782,unit:"",tolerance:0.01,explanation:"BF water = 15-9.5=5.5. BF ethanol=15-10.8=4.3. SG=4.3/5.5 ˜ <code>0.782</code>."},
+  {text:"A liquid medicine has a density of 1.18 g/mL. If 75 mL is dispensed, what is the mass in grams?",answer:88.5,unit:"g",tolerance:0.1,explanation:"Mass = 1.18×75 = <code>88.5 g</code>."},
+  {text:"A syrup has a specific gravity of 1.25. If 240 mL is measured, what is its weight in grams (assume water density = 1 g/mL)?",answer:300,unit:"g",tolerance:1,explanation:"Mass = 1.25×240 = <code>300 g</code>."},
+  {text:"An oil has density 0.92 g/mL. What volume (mL) corresponds to 184 g of this oil?",answer:200,unit:"mL",tolerance:0.5,explanation:"Volume = 184/0.92 = <code>200 mL</code>."},
+  {text:"A solution has SG 1.08. What is the mass of 1.75 L of this solution?",answer:1890,unit:"g",tolerance:2,explanation:"1.75 L = 1750 mL. Mass = 1.08×1750 = <code>1890 g</code>."},
+  {text:"A liquid drug has density 0.85 g/mL. How many mL are needed to obtain 51 g?",answer:60,unit:"mL",tolerance:0.2,explanation:"Volume = 51/0.85 = <code>60 mL</code>."},
+  {text:"A solution has SG 1.32. What is the mass of 125 mL of this solution?",answer:165,unit:"g",tolerance:0.5,explanation:"Mass = 1.32×125 = <code>165 g</code>."},
+  {text:"An IV additive has density 1.05 g/mL. If 600 g is prepared, what volume does it occupy?",answer:571.4,unit:"mL",tolerance:0.5,explanation:"Volume = 600/1.05 ˜ <code>571.4 mL</code>."},
+  {text:"A suspension has SG 1.45. What mass corresponds to 320 mL of this suspension?",answer:464,unit:"g",tolerance:1,explanation:"Mass = 1.45×320 = <code>464 g</code>."},
+  {text:"A liquid has density 0.78 g/mL. A pharmacist needs 450 mL. What is the total mass?",answer:351,unit:"g",tolerance:0.5,explanation:"Mass = 0.78×450 = <code>351 g</code>."},
+  {text:"A solution weighs 980 g and has SG 1.12. What is its volume in mL?",answer:875,unit:"mL",tolerance:1,explanation:"Volume = 980/1.12 ˜ <code>875 mL</code>."},
+  {text:"An IV admixture contains: Dextrose 5 g and NaCl 4.5 g dissolved in <strong>500 mL of water</strong>. What is the specific gravity of this solution? (density of water = 1.0 g/mL)",answer:1.019,unit:"",tolerance:0.002,explanation:"Mass water=500 g. Total=509.5 g. SG=509.5/500= <code>1.019</code>."},
+  {text:"Two liquids are mixed: Liquid A has SG 1.10 (500 mL) and Liquid B has SG 0.92 (300 mL). What is the final density (g/mL) of the mixture?",answer:1.0325,unit:"g/mL",tolerance:0.0005,explanation:"Mass A=550 g, B=276 g. Total=826 g/800 mL= <code>1.0325 g/mL</code>."},
+  {text:"A liquid system must have final volume 500 mL and SG 1.00 using two liquids: SG 0.88 and SG 1.12. How many mL of SG 0.88 liquid are required?",answer:250,unit:"mL",tolerance:0.5,explanation:"Solve 0.88x+1.12(500-x)=500 ? x=<code>250 mL</code>."},
+  {text:"A drug solution has SG 1.30 and contains 25% w/w drug. If 200 mL is used, how many grams of drug are present?",answer:65,unit:"g",tolerance:0.1,explanation:"Mass solution=1.30×200=260 g. Drug=0.25×260=<code>65 g</code>."},
+  {text:"A syrup has SG 1.25 and contains 8% w/v drug. A patient takes 350 mL. What is the % w/w of drug in this intake?",answer:6.4,unit:"%",tolerance:0.05,explanation:"Drug=8 g/100 mL?28 g. Mass=1.25×350=437.5 g. %w/w=28/437.5×100˜<code>6.4%</code>."},
+  {text:"A solution has density 1.18 g/mL and contains 0.75 g drug per 50 mL. What is the w/w % of the drug?",answer:1.2712,unit:"%",tolerance:0.01,explanation:"Mass 50 mL=59 g. %w/w=0.75/59×100˜<code>1.27%</code>."},
+  {text:"A 1 L solution must have SG 1.15 using SG 1.05 and SG 1.30 liquids. How many mL of SG 1.30 liquid are required?",answer:400,unit:"mL",tolerance:0.5,explanation:"1.30x+1.05(1000-x)=1150 ? x=<code>400 mL</code>."},
+  {text:"A liquid has density 0.95 g/mL and contains 2.5% w/w drug. If total volume is 80 mL, how many mg/mL of drug are present?",answer:23.75,unit:"mg/mL",tolerance:0.05,explanation:"Mass=0.95×80=76 g. Drug=1.9 g. mg/mL=1900/80=<code>23.75</code>."},
+  {text:"A solution has SG 1.08. What volume is needed to prepare 0.5 kg of solution?",answer:462.96,unit:"mL",tolerance:0.5,explanation:"Volume=500/1.08˜<code>462.96 mL</code>."},
+  {text:"A mixture is prepared to have SG 1.10 in 600 mL total using SG 1.40 and water (SG 1.00). How many mL of SG 1.40 liquid are needed?",answer:150,unit:"mL",tolerance:0.5,explanation:"1.40x+1.00(600-x)=660 ? x=<code>150 mL</code>."},
+  {text:"A liquid medicine contains 30% w/v drug and has SG 1.20. How many mL are needed to obtain 90 g of drug?",answer:300,unit:"mL",tolerance:0.5,explanation:"30 g/100 mL ? 90 g needs 300 mL."},
+  {text:"A pharmacist purchases <strong>2 gallons of glycerin</strong> (Sp gr = <strong>1.25</strong>, 1 gallon = 3785 mL). The price is <strong>$22 per kilogram</strong>. What is the total cost?",answer:208.2,unit:"$",tolerance:1,explanation:"Volume=7570 mL. Mass=1.25×7570=9462.5 g=9.46 kg. Cost˜<code>$208</code>."}
+];
+
+// ---------- ELECTROLYTES ----------
+const electrolyteQuestions = [
+  {text:"A solution contains <strong>100 mEq Na+ in 1 L</strong>. What is the mEq/mL?",answer:0.1,unit:"mEq/mL",tolerance:0,explanation:"100/1000 = <code>0.1 mEq/mL</code>."},
+  {text:"How many grams of <strong>NaCl</strong> are needed for <strong>200 mEq Na+</strong>? (MW = 58.5)",answer:11.7,unit:"g",tolerance:0,explanation:"g = (200×58.5)/1000 = <code>11.7 g</code>."},
+  {text:"How many mL of <strong>KCl (2 mEq/mL)</strong> are needed for <strong>50 mEq K+</strong>?",answer:25,unit:"mL",tolerance:0,explanation:"50/2 = <code>25 mL</code>."},
+  {text:"How many grams of <strong>CaCl2</strong> are needed for <strong>10 mEq Ca2+</strong>? (MW = 111, valence = 2)",answer:0.555,unit:"g",tolerance:0.005,explanation:"g = (10×111)/(2×1000) = <code>0.555 g</code>."},
+  {text:"How many mL of <strong>MgSO4 (4 mEq/mL)</strong> provide <strong>80 mEq Mg2+</strong>?",answer:20,unit:"mL",tolerance:0,explanation:"80/4 = <code>20 mL</code>."},
+  {text:"Patient needs <strong>90 mEq Na+</strong>. How many grams of NaCl? (MW = 58.5)",answer:5.265,unit:"g",tolerance:0.02,explanation:"g = (90×58.5)/1000 = <code>5.265 g</code>."},
+  {text:"How many grams of <strong>KCl</strong> provide <strong>70 mEq K+</strong>? (MW = 74.5)",answer:5.215,unit:"g",tolerance:0.02,explanation:"g = (70×74.5)/1000 = <code>5.215 g</code>."},
+  {text:"How many grams of <strong>MgSO4</strong> are needed for <strong>100 mEq Mg2+</strong>? (MW = 120, valence = 2)",answer:6,unit:"g",tolerance:0,explanation:"g = (100×120)/(2×1000) = <code>6 g</code>."},
+  {text:"How many grams of <strong>NaCl</strong> are needed for <strong>150 mEq Na+</strong>? (MW = 58.5)",answer:8.775,unit:"g",tolerance:0.02,explanation:"g = (150×58.5)/1000 = <code>8.775 g</code>."},
+  {text:"How many mL of <strong>MgSO4 (3 mEq/mL)</strong> provide <strong>90 mEq Mg2+</strong>?",answer:30,unit:"mL",tolerance:0,explanation:"90/3 = <code>30 mL</code>."}
+];
+
+/* =========================
+   QUIZ LOGIC
+   ========================= */
+
+const categories = {
+  dosage: dosageQuestions,
+  pk: pkQuestions,
+  density: densityQuestions,
+  electrolytes: electrolyteQuestions
+};
+
+let currentCategoryKey = 'dosage';
+let currentQuestion = null;
+let scoreCorrect = 0;
+let scoreTotal = 0;
+
+const categorySelect = document.getElementById('categorySelect');
+const nextBtn = document.getElementById('nextBtn');
+const checkBtn = document.getElementById('checkBtn');
+const answerInput = document.getElementById('answerInput');
+const questionTextDiv = document.getElementById('questionText');
+const feedbackDiv = document.getElementById('feedback');
+const explanationDiv = document.getElementById('explanation');
+const scoreDiv = document.getElementById('score');
+
+categorySelect.addEventListener('change', () => {
+  currentCategoryKey = categorySelect.value;
+  resetState();
+});
+
+nextBtn.addEventListener('click', () => {
+  loadNextQuestion();
+});
+
+checkBtn.addEventListener('click', () => {
+  checkAnswer();
+});
+
+function resetState() {
+  currentQuestion = null;
+  questionTextDiv.innerHTML = 'Click “Next Question” to start this category.';
+  feedbackDiv.textContent = '';
+  feedbackDiv.className = 'feedback';
+  explanationDiv.style.display = 'none';
+  explanationDiv.innerHTML = '';
+  answerInput.value = '';
+  checkBtn.disabled = true;
+}
+
+function loadNextQuestion() {
+  const bank = categories[currentCategoryKey];
+  if (!bank || bank.length === 0) {
+    questionTextDiv.innerHTML = 'No questions available for this category.';
+    return;
+  }
+  const idx = Math.floor(Math.random() * bank.length);
+  currentQuestion = bank[idx];
+
+  questionTextDiv.innerHTML = currentQuestion.text + (currentQuestion.unit ? ` <em>(Answer in ${currentQuestion.unit}, numeric only)</em>` : '');
+  feedbackDiv.textContent = '';
+  feedbackDiv.className = 'feedback';
+  explanationDiv.style.display = 'none';
+  explanationDiv.innerHTML = '';
+  answerInput.value = '';
+  checkBtn.disabled = false;
+}
+
+function checkAnswer() {
+  if (!currentQuestion) return;
+
+  const userRaw = answerInput.value.trim();
+  if (userRaw === '') {
+    feedbackDiv.textContent = 'Enter an answer first.';
+    feedbackDiv.className = 'feedback incorrect';
+    return;
+  }
+
+  let isCorrect = false;
+  let correctDisplay = String(currentQuestion.answer);
+
+  if (typeof currentQuestion.answer === 'number') {
+    const userVal = parseFloat(userRaw);
+    if (isNaN(userVal)) {
+      feedbackDiv.textContent = 'Please enter a numeric answer.';
+      feedbackDiv.className = 'feedback incorrect';
+      return;
+    }
+    const tol = currentQuestion.tolerance ?? 0;
+    const diff = Math.abs(userVal - currentQuestion.answer);
+    isCorrect = diff <= tol;
+  } else {
+    // string comparison (case-insensitive)
+    isCorrect = userRaw.toLowerCase() === String(currentQuestion.answer).toLowerCase();
+  }
+
+  scoreTotal += 1;
+  if (isCorrect) {
+    scoreCorrect += 1;
+    feedbackDiv.textContent = 'Correct!';
+    feedbackDiv.className = 'feedback correct';
+  } else {
+    feedbackDiv.textContent = `Incorrect. Correct answer: ${correctDisplay} ${currentQuestion.unit || ''}`.trim();
+    feedbackDiv.className = 'feedback incorrect';
+  }
+
+  if (currentQuestion.explanation) {
+    explanationDiv.style.display = 'block';
+    explanationDiv.innerHTML = currentQuestion.explanation;
+  } else {
+    explanationDiv.style.display = 'none';
+    explanationDiv.innerHTML = '';
+  }
+
+  scoreDiv.textContent = `Score: ${scoreCorrect} / ${scoreTotal}`;
+  checkBtn.disabled = true;
+}
+
+</script>
+</body>
+</html>
